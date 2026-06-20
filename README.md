@@ -187,18 +187,60 @@ When escalation fires, a handoff summary is logged to Supabase and a rich Block 
 
 ---
 
-## Evaluation
+## Evaluation (RAGAS)
+
+The system includes a full RAG evaluation pipeline built on [RAGAS](https://docs.ragas.io). It measures whether the retrieval and answer generation are actually working — not just whether the API returns a 200.
+
+### How it works
+
+For each question in the ground truth dataset, the pipeline:
+
+1. Retrieves the top-K chunks from Qdrant
+2. Generates an answer through the Resolver agent
+3. Scores the result across 4 metrics using RAGAS
+
+### Metrics
+
+| Metric | What it measures | Method |
+|---|---|---|
+| **Faithfulness** | Answer stays within the retrieved context — no hallucination | Token overlap between answer and retrieved chunks |
+| **Context Precision** | Retrieved chunks are ranked correctly — most relevant first | Ranked chunk relevance vs ground truth |
+| **Context Recall** | Retrieved chunks cover the ground truth answer | Sentence coverage of ground truth in retrieved chunks |
+| **Answer Relevancy** | Answer directly addresses the question asked | LLM generates candidate questions from the answer, cosine similarity to original |
+
+### How to try it
+
+**Step 1 — Generate the ground truth dataset**
+
+The repo ships with a 50-question dataset generator. Run it once after ingesting your KB:
 
 ```bash
-# Quick run
+python scripts/generate_eval_dataset.py
+```
+
+This creates `data/eval_dataset.json` — 50 questions with ground truth answers spanning shipping, returns, payments, edge cases, and out-of-KB questions (to verify escalation fires correctly).
+
+**Step 2 — Run evaluation via API**
+
+```bash
+# Full run (all 50 samples — slow, makes ~200 LLM calls)
+curl -X POST http://localhost:8000/evaluate \
+  -H "Content-Type: application/json" \
+  -d '{}'
+
+# Quick run (5 samples — good for a first check)
 curl -X POST http://localhost:8000/evaluate \
   -H "Content-Type: application/json" \
   -d '{"limit": 5}'
 ```
 
-Or use the visual dashboard at `frontend/eval.html`.
+**Step 3 — Or use the visual dashboard**
 
-Metrics: **Faithfulness**, **Context Precision**, **Context Recall**, **Answer Relevancy**
+Open `frontend/eval.html` in your browser. Set a sample limit and click **Run Evaluation** to see per-sample scores, a confidence bar per metric, and expandable answer/ground-truth comparisons.
+
+### Bring your own dataset
+
+To evaluate against your own KB, edit `scripts/generate_eval_dataset.py` — replace the `EVAL_DATASET` list with your own question/ground_truth pairs and re-run the script.
 
 ---
 
