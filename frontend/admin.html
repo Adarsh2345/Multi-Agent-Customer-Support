@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ShopEasy — Admin Panel</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #1e293b;
+      color: white;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 1.2rem; font-weight: 600; }
+    header span { font-size: 0.8rem; background: #3b82f6; padding: 2px 10px; border-radius: 99px; }
+
+    main {
+      max-width: 760px;
+      margin: 40px auto;
+      padding: 0 20px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 28px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .card h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #0f172a;
+    }
+    .card p.sub {
+      font-size: 0.85rem;
+      color: #64748b;
+      margin-bottom: 20px;
+    }
+
+    /* Drop zone */
+    #drop-zone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: #f8fafc;
+    }
+    #drop-zone.drag-over {
+      border-color: #3b82f6;
+      background: #eff6ff;
+    }
+    #drop-zone svg { color: #94a3b8; margin-bottom: 10px; }
+    #drop-zone p { font-size: 0.9rem; color: #475569; }
+    #drop-zone span { color: #3b82f6; font-weight: 500; cursor: pointer; }
+    #file-input { display: none; }
+
+    /* File list */
+    #file-list {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .file-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #f1f5f9;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.875rem;
+    }
+    .file-item svg { color: #ef4444; flex-shrink: 0; }
+    .file-item .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-item .size { color: #94a3b8; font-size: 0.8rem; flex-shrink: 0; }
+    .file-item .remove {
+      cursor: pointer;
+      color: #94a3b8;
+      font-size: 1.1rem;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .file-item .remove:hover { color: #ef4444; }
+
+    /* Button */
+    button#ingest-btn {
+      margin-top: 20px;
+      width: 100%;
+      padding: 12px;
+      background: #3b82f6;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button#ingest-btn:hover:not(:disabled) { background: #2563eb; }
+    button#ingest-btn:disabled { background: #93c5fd; cursor: not-allowed; }
+
+    /* Progress bar */
+    #progress-wrap { margin-top: 16px; display: none; }
+    #progress-wrap p { font-size: 0.8rem; color: #64748b; margin-bottom: 6px; }
+    #progress-bar-bg {
+      background: #e2e8f0;
+      border-radius: 99px;
+      height: 8px;
+      overflow: hidden;
+    }
+    #progress-bar {
+      background: #3b82f6;
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      transition: width 0.3s;
+    }
+
+    /* Result */
+    #result {
+      margin-top: 16px;
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 0.875rem;
+      display: none;
+    }
+    #result.success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    #result.error   { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    #result strong  { display: block; margin-bottom: 4px; font-size: 0.95rem; }
+
+    /* Health */
+    #health-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .health-chip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      background: #f1f5f9;
+      color: #475569;
+    }
+    .health-chip .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #94a3b8;
+    }
+    .health-chip.ok .dot   { background: #22c55e; }
+    .health-chip.err .dot  { background: #ef4444; }
+
+    button#health-btn {
+      padding: 8px 18px;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      color: #475569;
+      transition: background 0.15s;
+    }
+    button#health-btn:hover { background: #e2e8f0; }
+
+    .api-url-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .api-url-row label { font-size: 0.85rem; color: #64748b; white-space: nowrap; }
+    .api-url-row input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 0.875rem;
+      color: #1e293b;
+      background: #f8fafc;
+    }
+    .api-url-row input:focus { outline: 2px solid #3b82f6; outline-offset: 1px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Lumière Admin</h1>
+  <span>Knowledge Base</span>
+  <nav style="margin-left:auto;display:flex;gap:20px;">
+    <a href="admin.html" style="font-size:0.78rem;color:white;text-decoration:none;">Admin</a>
+    <a href="chat.html" style="font-size:0.78rem;color:#94a3b8;text-decoration:none;">Chat</a>
+    <a href="eval.html" style="font-size:0.78rem;color:#94a3b8;text-decoration:none;">Evaluation</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- API URL -->
+  <div class="card">
+    <h2>API Server</h2>
+    <p class="sub">Point to your running FastAPI instance.</p>
+    <div class="api-url-row">
+      <label>Base URL</label>
+      <input id="api-url" type="text" value="http://localhost:8000" />
+    </div>
+  </div>
+
+  <!-- Health Check -->
+  <div class="card">
+    <h2>Service Health</h2>
+    <p class="sub">Check that Qdrant and Supabase are reachable.</p>
+    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+      <button id="health-btn" onclick="checkHealth()">Check Health</button>
+      <div id="health-row" class="health-row" style="display:flex;gap:10px;flex-wrap:wrap;"></div>
+    </div>
+  </div>
+
+  <!-- Ingest -->
+  <div class="card">
+    <h2>Ingest PDF Files</h2>
+    <p class="sub">Upload one or more PDF files to chunk, embed, and store in Qdrant.</p>
+
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <svg width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round"
+          d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+      </svg>
+      <p>Drop PDF files here or <span>browse</span></p>
+      <p style="font-size:0.78rem;color:#94a3b8;margin-top:4px;">Only .pdf files accepted</p>
+    </div>
+    <input id="file-input" type="file" accept=".pdf" multiple onchange="handleFiles(this.files)" />
+
+    <div id="file-list"></div>
+
+    <div id="progress-wrap">
+      <p id="progress-label">Uploading…</p>
+      <div id="progress-bar-bg"><div id="progress-bar"></div></div>
+    </div>
+
+    <div id="result"></div>
+
+    <button id="ingest-btn" onclick="ingest()" disabled>Ingest to Qdrant</button>
+  </div>
+
+  <!-- KB Gap Detection -->
+  <div class="card">
+    <h2>KB Gap Detection</h2>
+    <p class="sub">Questions the resolver could not answer confidently (confidence &lt; threshold), ranked by frequency. Use this to identify missing knowledge base content.</p>
+    <button onclick="loadKBGaps(this)"
+      style="padding:9px 20px;background:#1e293b;color:white;border:none;border-radius:8px;font-size:0.875rem;font-weight:500;cursor:pointer;margin-bottom:16px;">
+      Load Gaps
+    </button>
+    <div id="kb-gaps-result" style="display:none;"></div>
+  </div>
+
+  <!-- RAG Evaluation -->
+  <div class="card">
+    <h2>RAG Evaluation</h2>
+    <p class="sub">Run RAGAS metrics against the 20-question ground truth dataset. Measures faithfulness, answer relevancy, context precision, and context recall.</p>
+
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <label style="font-size:0.85rem;color:#64748b;white-space:nowrap;">Sample limit</label>
+        <input id="eval-limit" type="number" min="1" max="20" placeholder="All 20"
+          style="width:90px;padding:7px 10px;border:1px solid #e2e8f0;border-radius:8px;font-size:0.875rem;color:#1e293b;background:#f8fafc;" />
+      </div>
+      <button id="eval-btn" onclick="runEval()"
+        style="padding:9px 20px;background:#1e293b;color:white;border:none;border-radius:8px;font-size:0.875rem;font-weight:600;cursor:pointer;">
+        Run Evaluation
+      </button>
+      <span style="font-size:0.78rem;color:#94a3b8;">This may take 1–3 minutes depending on sample count.</span>
+    </div>
+
+    <div id="eval-result" style="display:none;border:1px solid #e2e8f0;border-radius:10px;padding:20px;background:#fafafa;"></div>
+  </div>
+
+</main>
+
+<script>
+  let selectedFiles = [];
+
+  // ── Drag & Drop ──────────────────────────────────────────────
+  const zone = document.getElementById('drop-zone');
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('drag-over');
+    const pdfs = [...e.dataTransfer.files].filter(f => f.name.toLowerCase().endsWith('.pdf'));
+    if (pdfs.length) handleFiles(pdfs);
+  });
+
+  function handleFiles(files) {
+    const pdfs = [...files].filter(f => f.name.toLowerCase().endsWith('.pdf'));
+    pdfs.forEach(f => {
+      if (!selectedFiles.find(x => x.name === f.name)) selectedFiles.push(f);
+    });
+    renderFileList();
+  }
+
+  function renderFileList() {
+    const list = document.getElementById('file-list');
+    list.innerHTML = selectedFiles.map((f, i) => `
+      <div class="file-item">
+        <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6z"/>
+        </svg>
+        <span class="name">${f.name}</span>
+        <span class="size">${(f.size / 1024).toFixed(1)} KB</span>
+        <span class="remove" onclick="removeFile(${i})">×</span>
+      </div>
+    `).join('');
+    document.getElementById('ingest-btn').disabled = selectedFiles.length === 0;
+    hideResult();
+  }
+
+  function removeFile(i) {
+    selectedFiles.splice(i, 1);
+    renderFileList();
+  }
+
+  // ── Ingest ───────────────────────────────────────────────────
+  async function ingest() {
+    if (!selectedFiles.length) return;
+
+    const base = document.getElementById('api-url').value.replace(/\/$/, '');
+    const btn = document.getElementById('ingest-btn');
+    const progressWrap = document.getElementById('progress-wrap');
+    const bar = document.getElementById('progress-bar');
+    const label = document.getElementById('progress-label');
+
+    btn.disabled = true;
+    btn.textContent = 'Ingesting…';
+    progressWrap.style.display = 'block';
+    bar.style.width = '10%';
+    label.textContent = 'Uploading files…';
+    hideResult();
+
+    const form = new FormData();
+    selectedFiles.forEach(f => form.append('files', f));
+
+    // Fake progress animation while waiting
+    let pct = 10;
+    const ticker = setInterval(() => {
+      pct = Math.min(pct + 5, 85);
+      bar.style.width = pct + '%';
+    }, 400);
+
+    try {
+      const res = await fetch(`${base}/ingest`, { method: 'POST', body: form });
+      clearInterval(ticker);
+      bar.style.width = '100%';
+
+      const data = await res.json();
+
+      if (res.ok) {
+        showResult('success',
+          `✅ Ingestion complete`,
+          `${data.chunks_ingested} chunks stored across ${data.files_processed} file(s). The knowledge base is ready.`
+        );
+        selectedFiles = [];
+        renderFileList();
+      } else {
+        showResult('error', '❌ Ingestion failed', data.detail || JSON.stringify(data));
+      }
+    } catch (err) {
+      clearInterval(ticker);
+      showResult('error', '❌ Network error', `Could not reach ${base}. Is the server running?`);
+    } finally {
+      setTimeout(() => { progressWrap.style.display = 'none'; bar.style.width = '0%'; }, 800);
+      btn.disabled = selectedFiles.length === 0;
+      btn.textContent = 'Ingest to Qdrant';
+    }
+  }
+
+  // ── Health ───────────────────────────────────────────────────
+  async function checkHealth() {
+    const base = document.getElementById('api-url').value.replace(/\/$/, '');
+    const row = document.getElementById('health-row');
+    row.innerHTML = '<span style="font-size:0.85rem;color:#94a3b8">Checking…</span>';
+
+    try {
+      const res = await fetch(`${base}/health`);
+      const data = await res.json();
+
+      const chips = Object.entries(data.services).map(([name, status]) => {
+        const ok = status === 'ok';
+        return `<div class="health-chip ${ok ? 'ok' : 'err'}">
+          <div class="dot"></div>${name}: ${ok ? 'ok' : status}
+        </div>`;
+      });
+
+      const overall = `<div class="health-chip ${data.status === 'ok' ? 'ok' : 'err'}">
+        <div class="dot"></div>Overall: ${data.status}
+      </div>`;
+
+      row.innerHTML = overall + chips.join('');
+    } catch (err) {
+      row.innerHTML = `<div class="health-chip err"><div class="dot"></div>Server unreachable</div>`;
+    }
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────
+  function showResult(type, title, body) {
+    const el = document.getElementById('result');
+    el.className = type;
+    el.style.display = 'block';
+    el.innerHTML = `<strong>${title}</strong>${body}`;
+  }
+  function hideResult() {
+    const el = document.getElementById('result');
+    el.style.display = 'none';
+  }
+
+  // ── RAG Evaluation ───────────────────────────────────────────
+  async function runEval() {
+    const base = document.getElementById('api-url').value.replace(/\/$/, '');
+    const limitVal = document.getElementById('eval-limit').value;
+    const limit = limitVal ? parseInt(limitVal) : null;
+    const btn = document.getElementById('eval-btn');
+    const resultBox = document.getElementById('eval-result');
+
+    btn.disabled = true;
+    btn.textContent = 'Running…';
+    resultBox.style.display = 'none';
+
+    try {
+      const res = await fetch(`${base}/evaluate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        resultBox.innerHTML = `<p style="color:#991b1b;font-size:0.875rem;">Error: ${data.detail || 'Unknown error'}</p>`;
+        resultBox.style.display = 'block';
+        return;
+      }
+
+      const color = v => v >= 0.8 ? '#166534' : v >= 0.6 ? '#92400e' : '#991b1b';
+      const bg    = v => v >= 0.8 ? '#f0fdf4' : v >= 0.6 ? '#fffbeb' : '#fef2f2';
+      const pct   = v => (v * 100).toFixed(1) + '%';
+
+      const metricsHtml = Object.entries(data.scores).map(([k, v]) => `
+        <div style="flex:1;min-width:120px;padding:14px;border-radius:8px;background:${bg(v)};border:1px solid ${color(v)}30;text-align:center;">
+          <div style="font-size:1.3rem;font-weight:700;color:${color(v)}">${pct(v)}</div>
+          <div style="font-size:0.72rem;color:#64748b;margin-top:3px;">${k.replace(/_/g,' ')}</div>
+        </div>`).join('');
+
+      const rowsHtml = data.per_sample.map(s => `
+        <tr>
+          <td style="padding:8px 10px;font-size:0.78rem;color:#475569;border-bottom:1px solid #f1f5f9;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${s.question}">${s.question}</td>
+          <td style="padding:8px 10px;font-size:0.78rem;text-align:center;border-bottom:1px solid #f1f5f9;color:${color(s.faithfulness)}">${pct(s.faithfulness)}</td>
+          <td style="padding:8px 10px;font-size:0.78rem;text-align:center;border-bottom:1px solid #f1f5f9;color:${color(s.context_precision)}">${pct(s.context_precision)}</td>
+          <td style="padding:8px 10px;font-size:0.78rem;text-align:center;border-bottom:1px solid #f1f5f9;color:${color(s.context_recall)}">${pct(s.context_recall)}</td>
+          <td style="padding:8px 10px;font-size:0.78rem;text-align:center;border-bottom:1px solid #f1f5f9;color:${color(s.answer_relevancy)}">${pct(s.answer_relevancy)}</td>
+        </tr>`).join('');
+
+      resultBox.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:8px;">
+          <strong style="font-size:0.95rem;">Results — ${data.num_samples} samples</strong>
+          <div style="padding:5px 14px;border-radius:8px;background:${bg(data.overall)};color:${color(data.overall)};font-weight:700;font-size:0.9rem;border:1px solid ${color(data.overall)}30;">
+            Overall ${pct(data.overall)}
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px;">${metricsHtml}</div>
+        <div style="font-size:0.72rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">Per-sample breakdown</div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;">
+            <thead><tr style="background:#f8fafc;">
+              <th style="text-align:left;padding:8px 10px;font-size:0.72rem;color:#94a3b8;font-weight:500;border-bottom:1px solid #e2e8f0;">Question</th>
+              <th style="text-align:center;padding:8px 10px;font-size:0.72rem;color:#94a3b8;font-weight:500;border-bottom:1px solid #e2e8f0;">Faithfulness</th>
+              <th style="text-align:center;padding:8px 10px;font-size:0.72rem;color:#94a3b8;font-weight:500;border-bottom:1px solid #e2e8f0;">Precision</th>
+              <th style="text-align:center;padding:8px 10px;font-size:0.72rem;color:#94a3b8;font-weight:500;border-bottom:1px solid #e2e8f0;">Recall</th>
+              <th style="text-align:center;padding:8px 10px;font-size:0.72rem;color:#94a3b8;font-weight:500;border-bottom:1px solid #e2e8f0;">Relevancy</th>
+            </tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
+      resultBox.style.display = 'block';
+
+    } catch {
+      resultBox.innerHTML = `<p style="color:#991b1b;font-size:0.875rem;">Network error. Is the server running?</p>`;
+      resultBox.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Run Evaluation';
+    }
+  }
+
+  // ── KB Gap Detection ──────────────────────────────────────────
+  async function loadKBGaps(btn) {
+    btn.disabled = true;
+    btn.textContent = 'Loading…';
+    const box = document.getElementById('kb-gaps-result');
+    box.style.display = 'none';
+
+    try {
+      const res = await fetch(`${base}/kb-gaps?limit=50`);
+      const data = await res.json();
+
+      if (!res.ok) {
+        box.innerHTML = `<p style="color:#991b1b;font-size:0.875rem;">Error: ${data.detail || 'Unknown error'}</p>`;
+        box.style.display = 'block';
+        return;
+      }
+
+      if (data.total === 0) {
+        box.innerHTML = `<p style="font-size:0.875rem;color:#64748b;">No gaps recorded yet. Gaps appear when the resolver escalates due to low confidence.</p>`;
+        box.style.display = 'block';
+        return;
+      }
+
+      const color = v => v >= 0.6 ? '#16a34a' : v >= 0.4 ? '#d97706' : '#dc2626';
+      const pct   = v => (v * 100).toFixed(0) + '%';
+
+      const reasonBadge = r => {
+        const map = {
+          'no_chunks':                   ['#fef2f2','#dc2626','No KB content'],
+          'no_chunks_and_low_confidence':['#fef2f2','#dc2626','No content + low conf'],
+          'low_confidence':              ['#fffbeb','#d97706','Low confidence'],
+        };
+        const [bg, fg, label] = map[r] || ['#f1f5f9','#64748b', r];
+        return `<span style="background:${bg};color:${fg};padding:2px 8px;border-radius:99px;font-size:0.7rem;font-weight:500;white-space:nowrap;">${label}</span>`;
+      };
+
+      const rowsHtml = data.gaps.map(g => `
+        <tr>
+          <td style="padding:8px 10px;font-size:0.78rem;color:#475569;border-bottom:1px solid #f1f5f9;max-width:260px;">${g.question}</td>
+          <td style="padding:8px 10px;font-size:0.78rem;text-align:center;border-bottom:1px solid #f1f5f9;color:#64748b;">${g.intent.replace(/_/g,' ')}</td>
+          <td style="padding:8px 10px;font-size:0.78rem;text-align:center;border-bottom:1px solid #f1f5f9;font-weight:600;">${g.hit_count}</td>
+          <td style="padding:8px 10px;font-size:0.78rem;text-align:center;border-bottom:1px solid #f1f5f9;color:${color(g.min_confidence)}">${pct(g.min_confidence)}</td>
+          <td style="padding:8px 10px;font-size:0.78rem;text-align:center;border-bottom:1px solid #f1f5f9;">${reasonBadge(g.gap_reason)}</td>
+          <td style="padding:8px 10px;font-size:0.78rem;text-align:center;border-bottom:1px solid #f1f5f9;color:#94a3b8;">${g.last_seen ? new Date(g.last_seen).toLocaleDateString() : '—'}</td>
+        </tr>`).join('');
+
+      box.innerHTML = `
+        <div style="font-size:0.72rem;color:#94a3b8;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px;">
+          ${data.total} unique gap${data.total !== 1 ? 's' : ''} detected
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;">
+            <thead><tr style="background:#f8fafc;">
+              <th style="text-align:left;padding:8px 10px;font-size:0.72rem;color:#94a3b8;font-weight:500;border-bottom:1px solid #e2e8f0;">Question</th>
+              <th style="text-align:center;padding:8px 10px;font-size:0.72rem;color:#94a3b8;font-weight:500;border-bottom:1px solid #e2e8f0;">Intent</th>
+              <th style="text-align:center;padding:8px 10px;font-size:0.72rem;color:#94a3b8;font-weight:500;border-bottom:1px solid #e2e8f0;">Times Asked</th>
+              <th style="text-align:center;padding:8px 10px;font-size:0.72rem;color:#94a3b8;font-weight:500;border-bottom:1px solid #e2e8f0;">Min Confidence</th>
+              <th style="text-align:center;padding:8px 10px;font-size:0.72rem;color:#94a3b8;font-weight:500;border-bottom:1px solid #e2e8f0;">Reason</th>
+              <th style="text-align:center;padding:8px 10px;font-size:0.72rem;color:#94a3b8;font-weight:500;border-bottom:1px solid #e2e8f0;">Last Seen</th>
+            </tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>`;
+      box.style.display = 'block';
+
+    } catch {
+      box.innerHTML = `<p style="color:#991b1b;font-size:0.875rem;">Network error. Is the server running?</p>`;
+      box.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Load Gaps';
+    }
+  }
+</script>
+
+</body>
+</html>

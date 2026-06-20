@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumière — RAG Evaluation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0c0c0e;
+      --panel: #111114;
+      --surface: #17171b;
+      --surface2: #1e1e24;
+      --border: rgba(255,255,255,0.06);
+      --border2: rgba(255,255,255,0.1);
+      --gold: #b8965a;
+      --gold-light: #d4af74;
+      --text: #e8e6e1;
+      --text2: #7a7880;
+      --text3: #48464e;
+      --green: #4ade80;
+      --yellow: #fbbf24;
+      --red: #f87171;
+      --green-bg: rgba(74,222,128,0.08);
+      --yellow-bg: rgba(251,191,36,0.08);
+      --red-bg: rgba(248,113,113,0.08);
+      --green-border: rgba(74,222,128,0.2);
+      --yellow-border: rgba(251,191,36,0.2);
+      --red-border: rgba(248,113,113,0.2);
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ─────────────────────────────────────── */
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 18px 40px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+    .brand-name {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.2rem;
+      color: var(--gold-light);
+      letter-spacing: 0.06em;
+    }
+    .brand-divider { color: var(--text3); font-size: 0.8rem; }
+    .page-title {
+      font-size: 0.82rem;
+      color: var(--text2);
+      font-weight: 400;
+      letter-spacing: 0.02em;
+    }
+    .nav-links {
+      display: flex;
+      gap: 20px;
+    }
+    .nav-links a {
+      font-size: 0.78rem;
+      color: var(--text3);
+      text-decoration: none;
+      transition: color 0.15s;
+    }
+    .nav-links a:hover { color: var(--gold); }
+    .nav-links a.active { color: var(--gold); }
+
+    /* ── Layout ─────────────────────────────────────── */
+    .page {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 40px 32px 80px;
+    }
+
+    /* ── Page intro ─────────────────────────────────── */
+    .intro {
+      margin-bottom: 36px;
+    }
+    .intro h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .intro p {
+      font-size: 0.83rem;
+      color: var(--text2);
+      line-height: 1.7;
+      font-weight: 300;
+      max-width: 600px;
+    }
+
+    /* ── Config card ─────────────────────────────────── */
+    .config-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 24px 28px;
+      margin-bottom: 28px;
+      display: flex;
+      align-items: flex-end;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .field label {
+      font-size: 0.68rem;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+    .field input {
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 4px;
+      padding: 9px 14px;
+      font-size: 0.855rem;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      transition: border-color 0.15s;
+      width: 200px;
+    }
+    .field input:focus { border-color: rgba(184,150,90,0.4); }
+    .field input::placeholder { color: var(--text3); }
+
+    .field.limit input { width: 100px; }
+
+    .run-btn {
+      padding: 10px 28px;
+      background: var(--gold);
+      color: #1a1200;
+      border: none;
+      border-radius: 4px;
+      font-size: 0.855rem;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      transition: opacity 0.15s;
+      white-space: nowrap;
+      height: 38px;
+    }
+    .run-btn:hover:not(:disabled) { opacity: 0.85; }
+    .run-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .config-note {
+      font-size: 0.73rem;
+      color: var(--text3);
+      align-self: center;
+      line-height: 1.5;
+    }
+
+    /* ── Progress ────────────────────────────────────── */
+    #progress-section {
+      display: none;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 28px;
+      margin-bottom: 28px;
+    }
+    .progress-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .progress-title {
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .progress-count {
+      font-size: 0.78rem;
+      color: var(--text3);
+      font-variant-numeric: tabular-nums;
+    }
+    .progress-bar-bg {
+      background: var(--surface2);
+      border-radius: 2px;
+      height: 4px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+    .progress-bar {
+      background: var(--gold);
+      height: 100%;
+      width: 0%;
+      border-radius: 2px;
+      transition: width 0.4s ease;
+    }
+    .progress-log {
+      font-size: 0.72rem;
+      color: var(--text3);
+      font-family: monospace;
+      line-height: 1.6;
+    }
+
+    /* ── Results ─────────────────────────────────────── */
+    #results-section { display: none; }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .results-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+    .overall-badge {
+      padding: 6px 18px;
+      border-radius: 4px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    /* ── Metric cards ────────────────────────────────── */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    @media (max-width: 800px) { .metrics-grid { grid-template-columns: 1fr 1fr; } }
+
+    .metric-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+    }
+    .metric-score {
+      font-size: 2rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+    .metric-name {
+      font-size: 0.72rem;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 12px;
+    }
+    .metric-bar-bg {
+      background: var(--surface2);
+      border-radius: 2px;
+      height: 3px;
+    }
+    .metric-bar {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.6s ease;
+    }
+    .metric-desc {
+      font-size: 0.7rem;
+      color: var(--text3);
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+
+    /* ── Table ───────────────────────────────────────── */
+    .table-section {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    .table-header {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .table-header h3 {
+      font-size: 0.85rem;
+      font-weight: 500;
+    }
+    .table-header span {
+      font-size: 0.72rem;
+      color: var(--text3);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    thead th {
+      padding: 12px 16px;
+      font-size: 0.65rem;
+      color: var(--text3);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      text-align: left;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    thead th.num { text-align: center; }
+
+    tbody tr {
+      border-bottom: 1px solid var(--border);
+      transition: background 0.1s;
+    }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: rgba(255,255,255,0.02); }
+
+    tbody td {
+      padding: 14px 16px;
+      font-size: 0.8rem;
+      color: var(--text2);
+      vertical-align: top;
+    }
+    tbody td.question-cell {
+      color: var(--text);
+      font-size: 0.8rem;
+      max-width: 280px;
+    }
+    tbody td.num { text-align: center; }
+
+    .score-pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 3px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid transparent;
+    }
+
+    /* expand row */
+    .expand-btn {
+      font-size: 0.68rem;
+      color: var(--text3);
+      cursor: pointer;
+      background: none;
+      border: none;
+      font-family: inherit;
+      padding: 0;
+      margin-top: 4px;
+      display: block;
+    }
+    .expand-btn:hover { color: var(--gold); }
+    .answer-row td {
+      padding: 0 16px 14px 16px;
+      font-size: 0.75rem;
+      color: var(--text3);
+      line-height: 1.6;
+    }
+    .answer-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .answer-block-label {
+      font-size: 0.62rem;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-bottom: 4px;
+    }
+    .answer-block-text {
+      font-size: 0.76rem;
+      color: var(--text2);
+      line-height: 1.6;
+    }
+
+    /* ── Error ───────────────────────────────────────── */
+    #error-section {
+      display: none;
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      border-radius: 8px;
+      padding: 20px 24px;
+      margin-bottom: 28px;
+    }
+    #error-section p {
+      font-size: 0.83rem;
+      color: var(--red);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-name">Lumière</div>
+    <div class="brand-divider">/</div>
+    <div class="page-title">RAG Evaluation Dashboard</div>
+  </div>
+  <nav class="nav-links">
+    <a href="admin.html">Admin</a>
+    <a href="chat.html">Chat</a>
+    <a href="eval.html" class="active">Evaluation</a>
+  </nav>
+</header>
+
+<div class="page">
+
+  <!-- Intro -->
+  <div class="intro">
+    <h1>RAG Pipeline Evaluation</h1>
+    <p>Measures the quality of the retrieval-augmented generation pipeline. Each question is run through the full pipeline — retrieval, answer generation, and scoring across four metrics.</p>
+  </div>
+
+  <!-- Config -->
+  <div class="config-card">
+    <div class="field limit">
+      <label>Sample Limit</label>
+      <input id="eval-limit" type="number" min="1" max="50" placeholder="All 50" />
+    </div>
+    <button class="run-btn" id="run-btn" onclick="runEval()">Run Evaluation</button>
+    <div class="config-note">
+      Each sample makes 4–5 LLM calls.<br>
+      Limit to 5–10 for a quick test run.
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div id="error-section">
+    <p id="error-msg"></p>
+  </div>
+
+  <!-- Progress -->
+  <div id="progress-section">
+    <div class="progress-header">
+      <div class="progress-title">Running evaluation…</div>
+      <div class="progress-count" id="progress-count">0 / ?</div>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+    <div class="progress-log" id="progress-log">Initialising…</div>
+  </div>
+
+  <!-- Results -->
+  <div id="results-section">
+
+    <div class="results-header">
+      <h2>Results</h2>
+      <div class="overall-badge" id="overall-badge"></div>
+    </div>
+
+    <!-- Metric cards -->
+    <div class="metrics-grid" id="metrics-grid"></div>
+
+    <!-- Per-sample table -->
+    <div class="table-section">
+      <div class="table-header">
+        <h3>Per-sample breakdown</h3>
+        <span id="table-count"></span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Question</th>
+              <th class="num">Faithfulness</th>
+              <th class="num">Precision</th>
+              <th class="num">Recall</th>
+              <th class="num">Relevancy</th>
+            </tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+  const API = () => 'http://localhost:8000';
+
+  // ── Color helpers ─────────────────────────────────
+  function scoreColor(v) {
+    if (v >= 0.8) return 'var(--green)';
+    if (v >= 0.6) return 'var(--yellow)';
+    return 'var(--red)';
+  }
+  function scoreBg(v) {
+    if (v >= 0.8) return 'var(--green-bg)';
+    if (v >= 0.6) return 'var(--yellow-bg)';
+    return 'var(--red-bg)';
+  }
+  function scoreBorder(v) {
+    if (v >= 0.8) return 'var(--green-border)';
+    if (v >= 0.6) return 'var(--yellow-border)';
+    return 'var(--red-border)';
+  }
+  function pct(v) { return (v * 100).toFixed(1) + '%'; }
+
+  // ── Metric descriptions ───────────────────────────
+  const METRIC_DESC = {
+    faithfulness:      'Answer stays within the retrieved context — no hallucination.',
+    context_precision: 'Retrieved chunks are relevant to the question.',
+    context_recall:    'Retrieved chunks cover the ground truth answer.',
+    answer_relevancy:  'Answer directly addresses the question.',
+  };
+
+  // ── Run ───────────────────────────────────────────
+  async function runEval() {
+    const limitVal = document.getElementById('eval-limit').value;
+    const limit = limitVal ? parseInt(limitVal) : null;
+
+    // Reset UI
+    hide('results-section');
+    hide('error-section');
+    show('progress-section');
+    document.getElementById('run-btn').disabled = true;
+    document.getElementById('run-btn').textContent = 'Running…';
+    setProgress(0, limit || 50, 'Sending request to evaluation pipeline…');
+
+    // Animate progress while waiting (server-side is synchronous)
+    let fakeProgress = 0;
+    const total = limit || 50;
+    const ticker = setInterval(() => {
+      fakeProgress = Math.min(fakeProgress + (100 / (total * 5)), 90);
+      document.getElementById('progress-bar').style.width = fakeProgress + '%';
+      const approxSample = Math.floor((fakeProgress / 100) * total);
+      document.getElementById('progress-count').textContent = `~${approxSample} / ${total}`;
+      document.getElementById('progress-log').textContent =
+        `Processing samples… (~${Math.round(fakeProgress)}% complete)`;
+    }, 1200);
+
+    try {
+      const res = await fetch(`${API()}/evaluate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ limit }),
+      });
+      clearInterval(ticker);
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        showError(data.detail || 'Unknown server error.');
+        return;
+      }
+
+      setProgress(100, total, 'Complete.');
+      setTimeout(() => {
+        hide('progress-section');
+        renderResults(data);
+        show('results-section');
+      }, 600);
+
+    } catch (err) {
+      clearInterval(ticker);
+      showError('Could not reach the server. Is python run.py running?');
+    } finally {
+      document.getElementById('run-btn').disabled = false;
+      document.getElementById('run-btn').textContent = 'Run Evaluation';
+    }
+  }
+
+  // ── Render results ────────────────────────────────
+  function renderResults(data) {
+    const overall = data.overall;
+
+    // Overall badge
+    const badge = document.getElementById('overall-badge');
+    badge.textContent = `Overall ${pct(overall)}`;
+    badge.style.background = scoreBg(overall);
+    badge.style.color = scoreColor(overall);
+    badge.style.borderColor = scoreBorder(overall);
+
+    // Metric cards
+    const metricNames = {
+      faithfulness:      'Faithfulness',
+      context_precision: 'Context Precision',
+      context_recall:    'Context Recall',
+      answer_relevancy:  'Answer Relevancy',
+    };
+    const grid = document.getElementById('metrics-grid');
+    grid.innerHTML = Object.entries(data.scores).map(([key, val]) => `
+      <div class="metric-card">
+        <div class="metric-score" style="color:${scoreColor(val)}">${pct(val)}</div>
+        <div class="metric-name">${metricNames[key] || key}</div>
+        <div class="metric-bar-bg">
+          <div class="metric-bar" style="width:${val*100}%;background:${scoreColor(val)}"></div>
+        </div>
+        <div class="metric-desc">${METRIC_DESC[key] || ''}</div>
+      </div>`).join('');
+
+    // Table
+    document.getElementById('table-count').textContent = `${data.num_samples} samples`;
+    const tbody = document.getElementById('table-body');
+    tbody.innerHTML = data.per_sample.map((s, i) => `
+      <tr id="row-${i}">
+        <td style="color:var(--text3);font-size:0.72rem;">${i + 1}</td>
+        <td class="question-cell">
+          ${esc(s.question)}
+          <button class="expand-btn" onclick="toggleAnswer(${i})">show answer ↓</button>
+        </td>
+        <td class="num"><span class="score-pill" style="background:${scoreBg(s.faithfulness)};color:${scoreColor(s.faithfulness)};border-color:${scoreBorder(s.faithfulness)}">${pct(s.faithfulness)}</span></td>
+        <td class="num"><span class="score-pill" style="background:${scoreBg(s.context_precision)};color:${scoreColor(s.context_precision)};border-color:${scoreBorder(s.context_precision)}">${pct(s.context_precision)}</span></td>
+        <td class="num"><span class="score-pill" style="background:${scoreBg(s.context_recall)};color:${scoreColor(s.context_recall)};border-color:${scoreBorder(s.context_recall)}">${pct(s.context_recall)}</span></td>
+        <td class="num"><span class="score-pill" style="background:${scoreBg(s.answer_relevancy)};color:${scoreColor(s.answer_relevancy)};border-color:${scoreBorder(s.answer_relevancy)}">${pct(s.answer_relevancy)}</span></td>
+      </tr>
+      <tr id="answer-${i}" style="display:none;">
+        <td></td>
+        <td colspan="5">
+          <div class="answer-block">
+            <div>
+              <div class="answer-block-label">Generated Answer</div>
+              <div class="answer-block-text">${esc(s.answer || '—')}</div>
+            </div>
+            <div>
+              <div class="answer-block-label">Ground Truth</div>
+              <div class="answer-block-text">${esc(s.ground_truth)}</div>
+            </div>
+          </div>
+        </td>
+      </tr>`).join('');
+  }
+
+  function toggleAnswer(i) {
+    const row = document.getElementById(`answer-${i}`);
+    const btn = document.querySelector(`#row-${i} .expand-btn`);
+    const visible = row.style.display !== 'none';
+    row.style.display = visible ? 'none' : 'table-row';
+    btn.textContent = visible ? 'show answer ↓' : 'hide answer ↑';
+  }
+
+  // ── Helpers ───────────────────────────────────────
+  function show(id) { document.getElementById(id).style.display = 'block'; }
+  function hide(id) { document.getElementById(id).style.display = 'none'; }
+
+  function showError(msg) {
+    hide('progress-section');
+    document.getElementById('error-msg').textContent = 'Error: ' + msg;
+    show('error-section');
+  }
+
+  function setProgress(pct, total, log) {
+    document.getElementById('progress-bar').style.width = pct + '%';
+    document.getElementById('progress-count').textContent = `${pct === 100 ? total : '~0'} / ${total}`;
+    document.getElementById('progress-log').textContent = log;
+  }
+
+  function esc(t) {
+    return String(t)
+      .replace(/&/g,'&amp;')
+      .replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;');
+  }
+</script>
+
+</body>
+</html>

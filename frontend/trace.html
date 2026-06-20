@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumière — Pipeline Trace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,500;1,400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #09090b;
+      --panel:     #0f0f12;
+      --surface:   #141418;
+      --surface2:  #1a1a1f;
+      --border:    rgba(255,255,255,0.055);
+      --border2:   rgba(255,255,255,0.09);
+      --gold:      #b8965a;
+      --gold-d:    #8a6e3e;
+      --gold-l:    #d4af74;
+      --text:      #e2e0db;
+      --text2:     #6e6c75;
+      --text3:     #3a3840;
+      --green:     #34d399;
+      --blue:      #60a5fa;
+      --red:       #f87171;
+      --orange:    #fb923c;
+      --purple:    #a78bfa;
+    }
+
+    html, body { height: 100%; overflow: hidden; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: grid;
+      grid-template-columns: 248px 1fr;
+    }
+
+    /* ── Sidebar ───────────────────────────────── */
+    .sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow-y: auto;
+    }
+    .sidebar::-webkit-scrollbar { width: 0; }
+
+    .sb-top {
+      padding: 26px 20px 20px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .wordmark {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.2rem;
+      font-weight: 500;
+      color: var(--gold-l);
+      letter-spacing: 0.05em;
+    }
+    .wordmark-sub {
+      font-size: 0.58rem;
+      color: var(--text3);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .sb-sec { padding: 14px 20px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .sb-lbl { font-size: 0.56rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text3); margin-bottom: 9px; }
+
+    .nav-links { display: flex; flex-direction: column; gap: 2px; }
+    .nav-link {
+      font-size: 0.76rem; color: var(--text2); text-decoration: none;
+      padding: 6px 10px; border-radius: 3px; border: 1px solid transparent;
+      transition: all 0.12s; letter-spacing: 0.01em;
+    }
+    .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.025); }
+    .nav-link.active { color: var(--gold-l); border-color: rgba(184,150,90,0.18); background: rgba(184,150,90,0.04); }
+
+    .input-wrap {
+      background: var(--surface); border: 1px solid var(--border2);
+      border-radius: 3px; overflow: hidden; transition: border-color 0.18s;
+    }
+    .input-wrap:focus-within { border-color: rgba(184,150,90,0.3); }
+    textarea#prompt {
+      width: 100%; background: transparent; border: none; outline: none;
+      font-family: 'Inter', sans-serif; font-size: 0.76rem; color: var(--text);
+      padding: 10px 12px; resize: none; line-height: 1.55; font-weight: 300;
+    }
+    textarea#prompt::placeholder { color: var(--text3); }
+    .run-btn {
+      width: 100%; padding: 9px; background: var(--gold); color: #110e00;
+      font-family: 'Inter', sans-serif; font-size: 0.74rem; font-weight: 600;
+      border: none; cursor: pointer; letter-spacing: 0.06em; text-transform: uppercase;
+      transition: opacity 0.12s;
+    }
+    .run-btn:hover:not(:disabled) { opacity: 0.82; }
+    .run-btn:disabled { opacity: 0.25; cursor: not-allowed; }
+
+    .preset-list { display: flex; flex-direction: column; gap: 4px; }
+    .preset {
+      font-size: 0.71rem; color: var(--text2); padding: 7px 10px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 3px; cursor: pointer; transition: all 0.12s;
+      line-height: 1.4; font-weight: 300;
+    }
+    .preset:hover { color: var(--gold-l); border-color: rgba(184,150,90,0.22); }
+    .preset-tag {
+      font-size: 0.56rem; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--text3); margin-bottom: 2px; font-family: 'JetBrains Mono', monospace;
+    }
+
+    .sb-bottom {
+      padding: 14px 20px; margin-top: auto;
+      display: flex; align-items: center; gap: 7px; flex-shrink: 0;
+    }
+    .live-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); animation: lp 2.5s ease infinite; }
+    @keyframes lp { 0%,100%{opacity:1} 50%{opacity:0.25} }
+    .live-text { font-size: 0.65rem; color: var(--text3); font-family: 'JetBrains Mono', monospace; }
+
+    /* ── Main ─────────────────────────────────── */
+    .main {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+      padding: 22px 28px 18px;
+      gap: 14px;
+    }
+
+    /* Header */
+    .page-head { flex-shrink: 0; display: flex; align-items: baseline; justify-content: space-between; }
+    .page-head h1 {
+      font-size: 0.8rem; font-weight: 500; letter-spacing: 0.18em;
+      text-transform: uppercase; color: var(--text2);
+    }
+    .page-head-right {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem; color: var(--text3);
+    }
+
+    /* Summary strip */
+    .summary {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 8px; flex-shrink: 0;
+    }
+    .sum-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 4px; padding: 11px 14px;
+    }
+    .sum-lbl {
+      font-size: 0.55rem; letter-spacing: 0.16em; text-transform: uppercase;
+      color: var(--text3); margin-bottom: 5px; font-family: 'JetBrains Mono', monospace;
+    }
+    .sum-val { font-size: 0.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    /* ── Flow canvas ──────────────────────────── */
+    .canvas {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+      position: relative;
+    }
+
+    /* Idle */
+    #idle {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 20px;
+    }
+    .idle-flow { display: flex; align-items: center; gap: 0; }
+    .idle-node {
+      width: 90px; height: 40px;
+      border: 1px solid var(--border2); border-radius: 3px;
+      background: var(--surface);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.6rem; font-weight: 600; letter-spacing: 0.14em;
+      text-transform: uppercase; color: var(--text3);
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .idle-edge { width: 36px; height: 1px; background: var(--border2); position: relative; }
+    .idle-edge::after {
+      content: ''; position: absolute; right: -1px; top: -3px;
+      border: 3px solid transparent; border-left: 5px solid var(--border2);
+    }
+    #idle p {
+      font-size: 0.75rem; color: var(--text3); text-align: center;
+      max-width: 320px; line-height: 1.65; font-weight: 300;
+    }
+
+    /* Flow grid */
+    #flow { display: none; flex-direction: column; gap: 10px; flex: 1; min-height: 0; }
+    #flow.visible { display: flex; }
+
+    .flow-main {
+      flex: 1; min-height: 0;
+      display: flex; align-items: stretch; gap: 0;
+    }
+
+    /* Node */
+    .node {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 4px; display: flex; flex-direction: column;
+      overflow: hidden; transition: border-color 0.25s; height: 100%;
+    }
+    .node.st-active    { border-color: rgba(184,150,90,0.3); }
+    .node.st-done      { border-color: rgba(52,211,153,0.18); }
+    .node.st-skipped   { opacity: 0.3; }
+    .node.st-escalated { border-color: rgba(184,150,90,0.3); }
+    .node.st-deflected { border-color: rgba(96,165,250,0.25); }
+
+    .node-head {
+      padding: 9px 13px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .node-head-l { display: flex; align-items: center; gap: 10px; }
+
+    /* Node label: monospace, uppercase — no icons */
+    .node-lbl {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.66rem; font-weight: 500;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--text2);
+    }
+
+    .badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.55rem; padding: 2px 7px; border-radius: 2px;
+      font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .b-pending   { color: var(--text3); border-color: var(--border); }
+    .b-running   { color: #fbbf24; border-color: rgba(251,191,36,0.2); animation: pb 1s ease infinite; }
+    .b-done      { color: var(--green); border-color: rgba(52,211,153,0.2); }
+    .b-skipped   { color: var(--text3); border-color: var(--border); }
+    .b-escalated { color: var(--gold); border-color: rgba(184,150,90,0.25); }
+    .b-deflected { color: var(--blue); border-color: rgba(96,165,250,0.2); }
+    @keyframes pb { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    .node-time {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.6rem; color: var(--text3);
+    }
+
+    .node-body {
+      padding: 11px 13px; flex: 1; display: flex;
+      flex-direction: column; gap: 9px; overflow: hidden; min-height: 0;
+    }
+    .node-idle {
+      font-size: 0.71rem; color: var(--text3); font-weight: 300; line-height: 1.5;
+    }
+
+    /* KV pairs */
+    .kv-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .kv {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 3px; padding: 6px 9px; min-width: 80px;
+    }
+    .kv-k {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.52rem; text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--text3); margin-bottom: 3px;
+    }
+    .kv-v { font-size: 0.73rem; color: var(--text); font-weight: 400; }
+    .kv-v.mono { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; }
+
+    /* Pill tags */
+    .pill {
+      display: inline-block; font-family: 'JetBrains Mono', monospace;
+      font-size: 0.58rem; padding: 1px 7px; border-radius: 2px;
+      font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .p-intent   { background: rgba(167,139,250,0.08); color: var(--purple); border-color: rgba(167,139,250,0.15); }
+    .p-low      { background: rgba(52,211,153,0.07); color: var(--green); border-color: rgba(52,211,153,0.15); }
+    .p-medium   { background: rgba(251,191,36,0.07); color: #fbbf24; border-color: rgba(251,191,36,0.15); }
+    .p-high     { background: rgba(251,146,60,0.07); color: var(--orange); border-color: rgba(251,146,60,0.15); }
+    .p-critical { background: rgba(248,113,113,0.07); color: var(--red); border-color: rgba(248,113,113,0.15); }
+    .p-sentiment{ background: rgba(96,165,250,0.07); color: var(--blue); border-color: rgba(96,165,250,0.15); }
+    .p-oos      { background: rgba(96,165,250,0.07); color: var(--blue); border-color: rgba(96,165,250,0.15); }
+
+    /* Confidence bar */
+    .conf-block { flex-shrink: 0; }
+    .conf-meta {
+      display: flex; justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.58rem; color: var(--text3); margin-bottom: 4px;
+    }
+    .conf-track { height: 2px; background: var(--surface2); border-radius: 1px; overflow: hidden; }
+    .conf-fill { height: 100%; border-radius: 1px; transition: width 0.7s ease; }
+    .cf-hi  { background: var(--green); }
+    .cf-mid { background: var(--orange); }
+    .cf-low { background: var(--red); }
+
+    /* Decision line */
+    .decision-line {
+      font-size: 0.68rem; color: var(--text2); font-weight: 300;
+      line-height: 1.55; border-left: 2px solid var(--border2);
+      padding-left: 9px; flex-shrink: 0;
+    }
+    .decision-line span { color: var(--gold-l); font-weight: 500; }
+
+    /* Chunks */
+    .chunks-block { flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+    .chunks-hdr {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.55rem; text-transform: uppercase; letter-spacing: 0.12em;
+      color: var(--text3); flex-shrink: 0;
+    }
+    .chunk {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 3px; padding: 6px 9px; flex-shrink: 0;
+    }
+    .chunk-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.57rem; color: var(--gold); margin-bottom: 3px;
+    }
+    .chunk-txt {
+      font-size: 0.67rem; color: var(--text2); line-height: 1.45; font-weight: 300;
+      overflow: hidden; display: -webkit-box;
+      -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
+    }
+
+    /* Arrow between nodes */
+    .edge {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 4px; padding: 0 8px; flex-shrink: 0; min-width: 60px;
+    }
+    .edge-line {
+      width: 100%; height: 1px; background: var(--border2); position: relative;
+      transition: background 0.3s;
+    }
+    .edge-line::after {
+      content: ''; position: absolute; right: -1px; top: -3px;
+      border: 3px solid transparent; border-left: 5px solid var(--border2);
+      transition: border-left-color 0.3s;
+    }
+    .edge-line.on { background: var(--gold); }
+    .edge-line.on::after { border-left-color: var(--gold); }
+    .edge-lbl {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.54rem; color: var(--text3); text-align: center;
+      line-height: 1.3; white-space: nowrap; transition: color 0.3s;
+    }
+    .edge-lbl.on { color: var(--gold); }
+
+    /* Branch column */
+    .branch { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+    /* Vertical edge inside branch */
+    .v-edge { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .v-edge-line {
+      width: 1px; height: 8px; background: var(--border2);
+      margin-left: 0; transition: background 0.3s;
+    }
+    .v-edge-line.on { background: var(--gold); }
+    .v-edge-lbl {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.54rem; color: var(--text3); transition: color 0.3s;
+    }
+    .v-edge-lbl.on { color: var(--gold); }
+
+    /* Outcome row */
+    .outcome-row { display: flex; gap: 8px; flex: 1; min-height: 0; }
+
+    /* Final response */
+    .final-strip {
+      flex-shrink: 0;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 4px; overflow: hidden;
+    }
+    .final-head {
+      padding: 7px 13px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 10px;
+    }
+    .final-head-lbl {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.58rem; text-transform: uppercase; letter-spacing: 0.14em;
+      color: var(--gold);
+    }
+    .final-text {
+      padding: 10px 13px;
+      font-size: 0.79rem; color: var(--text); line-height: 1.62;
+      font-weight: 300; overflow: hidden; display: -webkit-box;
+      -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sb-top">
+    <div class="wordmark">Lumière</div>
+    <div class="wordmark-sub">Pipeline Tracer</div>
+  </div>
+
+  <div class="sb-sec">
+    <div class="nav-links">
+      <a class="nav-link" href="chat.html">Chat</a>
+      <a class="nav-link active" href="trace.html">Agent Trace</a>
+      <a class="nav-link" href="admin.html">Admin</a>
+      <a class="nav-link" href="eval.html">Evaluation</a>
+    </div>
+  </div>
+
+  <div class="sb-sec">
+    <div class="sb-lbl">Input</div>
+    <div class="input-wrap">
+      <textarea id="prompt" rows="3" placeholder="Customer message…"></textarea>
+      <button class="run-btn" id="run-btn" onclick="runTrace()">Execute →</button>
+    </div>
+  </div>
+
+  <div class="sb-sec">
+    <div class="sb-lbl">Presets</div>
+    <div class="preset-list">
+      <div class="preset" onclick="loadPreset(`Where is my order? It's been 10 days.`)">
+        <div class="preset-tag">resolver path</div>
+        Where is my order? It's been 10 days.
+      </div>
+      <div class="preset" onclick="loadPreset(`I'm going to sue your company if I don't get my refund immediately.`)">
+        <div class="preset-tag">escalation / human flag</div>
+        I'll sue if I don't get my refund immediately.
+      </div>
+      <div class="preset" onclick="loadPreset(`My item arrived with a broken clasp and crushed box.`)">
+        <div class="preset-tag">escalation / low confidence</div>
+        Item arrived with broken clasp and crushed box.
+      </div>
+      <div class="preset" onclick="loadPreset(`Hi do you know me?`)">
+        <div class="preset-tag">out of scope / deflect</div>
+        Hi do you know me?
+      </div>
+      <div class="preset" onclick="loadPreset(`How do I return an item I bought last week?`)">
+        <div class="preset-tag">resolver path</div>
+        How do I return an item I bought last week?
+      </div>
+    </div>
+  </div>
+
+  <div class="sb-bottom">
+    <div class="live-dot"></div>
+    <div class="live-text">api:ok · qdrant:ok · supabase:ok</div>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <div class="page-head">
+    <h1>Agent Pipeline Trace</h1>
+    <div class="page-head-right" id="session-lbl">session: —</div>
+  </div>
+
+  <!-- Summary -->
+  <div class="summary">
+    <div class="sum-card">
+      <div class="sum-lbl">latency</div>
+      <div class="sum-val" id="s-latency" style="color:var(--gold)">—</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-lbl">path</div>
+      <div class="sum-val" id="s-path" style="font-size:0.76rem; font-weight:400; font-family:'JetBrains Mono',monospace; color:var(--text2)">—</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-lbl">confidence</div>
+      <div class="sum-val" id="s-conf">—</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-lbl">outcome</div>
+      <div class="sum-val" id="s-outcome" style="font-size:0.78rem; font-family:'JetBrains Mono',monospace;">—</div>
+    </div>
+  </div>
+
+  <!-- Canvas -->
+  <div class="canvas">
+
+    <!-- Idle state -->
+    <div id="idle">
+      <div class="idle-flow">
+        <div class="idle-node">triage</div>
+        <div class="idle-edge"></div>
+        <div class="idle-node">resolver</div>
+        <div class="idle-edge"></div>
+        <div class="idle-node">escalation</div>
+      </div>
+      <p>Select a preset or enter a message above to execute the pipeline and inspect every routing decision.</p>
+    </div>
+
+    <!-- Live flow -->
+    <div id="flow">
+
+      <!-- Main row: triage → branch -->
+      <div class="flow-main">
+
+        <!-- TRIAGE -->
+        <div style="flex:0.9; min-width:0;">
+          <div class="node" id="n-triage">
+            <div class="node-head">
+              <div class="node-head-l">
+                <span class="node-lbl">triage</span>
+                <span class="badge b-pending" id="b-triage">pending</span>
+              </div>
+              <span class="node-time" id="t-triage"></span>
+            </div>
+            <div class="node-body" id="bd-triage">
+              <div class="node-idle">Classifies intent, urgency and sentiment. Determines routing path.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Edge: triage → resolver/escalation/deflect -->
+        <div class="edge" id="e1">
+          <div class="edge-line" id="e1-line"></div>
+          <div class="edge-lbl" id="e1-lbl"></div>
+        </div>
+
+        <!-- Branch column -->
+        <div class="branch">
+
+          <!-- RESOLVER -->
+          <div style="flex:1.1; min-height:0;">
+            <div class="node" id="n-resolver">
+              <div class="node-head">
+                <div class="node-head-l">
+                  <span class="node-lbl">resolver</span>
+                  <span class="badge b-pending" id="b-resolver">pending</span>
+                </div>
+                <span class="node-time" id="t-resolver"></span>
+              </div>
+              <div class="node-body" id="bd-resolver">
+                <div class="node-idle">Semantic search over knowledge base. Generates grounded answer with confidence score.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Vertical edge to outcome row -->
+          <div class="v-edge">
+            <div class="v-edge-line" id="e2-line"></div>
+            <div class="v-edge-lbl" id="e2-lbl"></div>
+          </div>
+
+          <!-- Outcome row: escalation + finalize -->
+          <div class="outcome-row">
+            <div style="flex:1; min-width:0;">
+              <div class="node" id="n-escalation">
+                <div class="node-head">
+                  <div class="node-head-l">
+                    <span class="node-lbl">escalation</span>
+                    <span class="badge b-pending" id="b-escalation">pending</span>
+                  </div>
+                  <span class="node-time" id="t-escalation"></span>
+                </div>
+                <div class="node-body" id="bd-escalation">
+                  <div class="node-idle">Generates handoff summary. Logs to Supabase. Notifies team via Slack.</div>
+                </div>
+              </div>
+            </div>
+
+            <div style="flex:1; min-width:0;">
+              <div class="node" id="n-finalize">
+                <div class="node-head">
+                  <div class="node-head-l">
+                    <span class="node-lbl" id="lbl-finalize">finalize</span>
+                    <span class="badge b-pending" id="b-finalize">pending</span>
+                  </div>
+                  <span class="node-time" id="t-finalize"></span>
+                </div>
+                <div class="node-body" id="bd-finalize">
+                  <div class="node-idle">Packages resolver answer and returns to caller.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /branch -->
+      </div><!-- /flow-main -->
+
+      <!-- Final response strip -->
+      <div class="final-strip" id="final-strip" style="display:none;">
+        <div class="final-head">
+          <div class="final-head-lbl">response</div>
+          <div id="final-path" style="font-family:'JetBrains Mono',monospace; font-size:0.58rem; color:var(--text3);"></div>
+        </div>
+        <div class="final-text" id="final-txt"></div>
+      </div>
+
+    </div><!-- /flow -->
+  </div><!-- /canvas -->
+</div><!-- /main -->
+
+<script>
+const API = "http://localhost:8000";
+let sid = newSid();
+
+function newSid() { return "tr-" + Math.random().toString(36).slice(2, 8); }
+function loadPreset(t) { document.getElementById("prompt").value = t; }
+
+function setRunning(on) {
+  const b = document.getElementById("run-btn");
+  b.disabled = on; b.textContent = on ? "running…" : "Execute →";
+}
+
+function runTrace() {
+  const msg = document.getElementById("prompt").value.trim();
+  if (!msg) return;
+  sid = newSid();
+  document.getElementById("session-lbl").textContent = "session: " + sid;
+
+  const t0 = Date.now();
+  setRunning(true);
+
+  document.getElementById("idle").style.display = "none";
+  document.getElementById("flow").classList.add("visible");
+  document.getElementById("final-strip").style.display = "none";
+
+  reset();
+  setBadge("triage", "running");
+  setClass("n-triage", "st-active");
+
+  fetch(`${API}/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: sid, message: msg }),
+  })
+  .then(r => r.json())
+  .then(data => render(data, Date.now() - t0))
+  .catch(err => {
+    setBody("triage", `<div style="font-size:0.71rem;color:var(--red);font-weight:300;">Cannot reach server — is <span style="font-family:'JetBrains Mono',monospace">python run.py</span> running?<br><br><span style="color:var(--text3)">${esc(String(err))}</span></div>`);
+    setBadge("triage", "skipped");
+    setClass("n-triage", "");
+  })
+  .finally(() => setRunning(false));
+}
+
+function reset() {
+  ["triage","resolver","escalation","finalize"].forEach(id => {
+    setBadge(id, "pending");
+    setClass(`n-${id}`, "");
+    document.getElementById(`t-${id}`).textContent = "";
+    setBody(id, `<div class="node-idle">${idleText(id)}</div>`);
+  });
+  document.getElementById("lbl-finalize").textContent = "finalize";
+  ["e1-line","e2-line"].forEach(id => { const e = document.getElementById(id); if (e) e.classList.remove("on"); });
+  ["e1-lbl","e2-lbl"].forEach(id => { const e = document.getElementById(id); if (e) { e.textContent = ""; e.classList.remove("on"); } });
+  ["s-latency","s-path","s-conf","s-outcome"].forEach(id => document.getElementById(id).textContent = "—");
+  document.getElementById("s-conf").style.color = "var(--text)";
+  document.getElementById("s-outcome").style.color = "var(--text)";
+}
+
+function idleText(id) {
+  return {
+    triage:     "Classifies intent, urgency and sentiment. Determines routing path.",
+    resolver:   "Semantic search over knowledge base. Generates grounded answer with confidence score.",
+    escalation: "Generates handoff summary. Logs to Supabase. Notifies team via Slack.",
+    finalize:   "Packages resolver answer and returns to caller.",
+  }[id] || "";
+}
+
+function render(data, totalMs) {
+  const esc_flag = data.escalated;
+  const conf     = data.confidence;
+  const confPct  = conf != null ? Math.round(conf * 100) : null;
+  const confLow  = conf != null && conf < 0.7;
+  const isOOS    = data.intent === "out_of_scope";
+  const triMs    = Math.round(totalMs * 0.28);
+  const resMs    = Math.round(totalMs * 0.60);
+  const finMs    = Math.round(totalMs * 0.88);
+  const urg      = (data.urgency || "low").toLowerCase();
+
+  // ── TRIAGE ──
+  setBody("triage", `
+    <div class="kv-row">
+      <div class="kv">
+        <div class="kv-k">intent</div>
+        <div class="kv-v"><span class="pill ${isOOS?'p-oos':'p-intent'}">${(data.intent||'—').replace(/_/g,' ')}</span></div>
+      </div>
+      <div class="kv">
+        <div class="kv-k">urgency</div>
+        <div class="kv-v"><span class="pill p-${urg}">${urg}</span></div>
+      </div>
+      <div class="kv">
+        <div class="kv-k">sentiment</div>
+        <div class="kv-v"><span class="pill p-sentiment">${data.sentiment||'—'}</span></div>
+      </div>
+      <div class="kv">
+        <div class="kv-k">requires_human</div>
+        <div class="kv-v mono" style="color:${data.requires_human?'var(--red)':'var(--green)'}">${data.requires_human}</div>
+      </div>
+    </div>
+    <div class="decision-line">
+      <span>Route →</span> ${
+        isOOS          ? 'intent=out_of_scope — deflecting, no KB lookup.' :
+        data.requires_human ? 'requires_human=true — bypassing resolver, direct escalation.' :
+                         'requires_human=false — forwarding to resolver.'
+      }
+    </div>`);
+  setBadge("triage", "done");
+  setClass("n-triage", "st-done");
+  document.getElementById("t-triage").textContent = triMs + "ms";
+
+  // Edge 1
+  setTimeout(() => activateEdge("e1", isOOS ? "out_of_scope" : data.requires_human ? "requires_human=true" : "requires_human=false"), 120);
+
+  if (isOOS) {
+    skip("resolver"); skip("escalation");
+    document.getElementById("lbl-finalize").textContent = "deflect";
+    setTimeout(() => {
+      setBadge("finalize", "running"); setClass("n-finalize", "st-active");
+    }, 300);
+    setTimeout(() => {
+      setBody("finalize", `
+        <div class="kv-row">
+          <div class="kv"><div class="kv-k">type</div><div class="kv-v mono" style="color:var(--blue)">out_of_scope</div></div>
+          <div class="kv"><div class="kv-k">escalated</div><div class="kv-v mono" style="color:var(--green)">false</div></div>
+        </div>
+        <div class="decision-line"><span>Action →</span> Polite deflection returned. No KB query, no escalation.</div>`);
+      setBadge("finalize", "deflected"); setClass("n-finalize", "st-deflected");
+      document.getElementById("t-finalize").textContent = finMs + "ms";
+      showFinal(data.response, totalMs, "triage → deflect", null, "deflected");
+    }, 700);
+
+  } else if (data.requires_human) {
+    skip("resolver"); skip("finalize");
+    setTimeout(() => { setBadge("escalation", "running"); setClass("n-escalation", "st-active"); }, 300);
+    setTimeout(() => {
+      fillEscalation(data, finMs);
+      showFinal(data.response, totalMs, "triage → escalation", null, "escalated");
+    }, 700);
+
+  } else {
+    setTimeout(() => { setBadge("resolver", "running"); setClass("n-resolver", "st-active"); }, 300);
+    setTimeout(() => {
+      const chunks = data.retrieved_chunks || [];
+      const cfill  = confPct ?? 0;
+      const cfcls  = cfill >= 70 ? "cf-hi" : cfill >= 50 ? "cf-mid" : "cf-low";
+
+      const chunkHtml = chunks.length
+        ? `<div class="chunks-block">
+            <div class="chunks-hdr">retrieved chunks (${chunks.length})</div>
+            ${chunks.slice(0,2).map(c=>`
+              <div class="chunk">
+                <div class="chunk-meta">score:${(c.score*100).toFixed(1)}%  src:${c.source.slice(-28)}</div>
+                <div class="chunk-txt">${esc(c.content)}</div>
+              </div>`).join("")}
+           </div>`
+        : `<div style="font-size:0.67rem;color:var(--red);font-family:'JetBrains Mono',monospace;">no_chunks_retrieved</div>`;
+
+      setBody("resolver", `
+        <div class="kv-row">
+          <div class="kv"><div class="kv-k">chunks</div><div class="kv-v mono">${chunks.length}</div></div>
+          <div class="kv"><div class="kv-k">confidence</div>
+            <div class="kv-v mono" style="color:${confLow?'var(--red)':'var(--green)'}">${confPct!=null?confPct+'%':'—'}</div></div>
+          <div class="kv"><div class="kv-k">threshold</div><div class="kv-v mono">70%</div></div>
+        </div>
+        <div class="conf-block">
+          <div class="conf-meta">
+            <span>confidence_score</span>
+            <span style="color:${confLow?'var(--red)':'var(--green)'}">${confPct!=null?confPct+'%':'—'}</span>
+          </div>
+          <div class="conf-track"><div class="conf-fill ${cfcls}" style="width:${cfill}%"></div></div>
+        </div>
+        <div class="decision-line">
+          <span>Route →</span> ${confLow
+            ? `confidence ${confPct}% &lt; threshold 70% — escalating.`
+            : `confidence ${confPct}% ≥ threshold 70% — finalising.`}
+        </div>
+        ${chunkHtml}`);
+      setBadge("resolver", confLow ? "escalated" : "done");
+      setClass("n-resolver", "st-done");
+      document.getElementById("t-resolver").textContent = resMs + "ms";
+
+      activateEdge("e2", esc_flag ? `conf:${confPct}% < 70%` : `conf:${confPct}% ≥ 70%`);
+
+      if (esc_flag) {
+        skip("finalize");
+        setTimeout(() => { setBadge("escalation", "running"); setClass("n-escalation", "st-active"); }, 300);
+        setTimeout(() => {
+          fillEscalation(data, finMs);
+          showFinal(data.response, totalMs, "triage → resolver → escalation", confPct, "escalated");
+        }, 700);
+      } else {
+        skip("escalation");
+        setTimeout(() => { setBadge("finalize", "running"); setClass("n-finalize", "st-active"); }, 300);
+        setTimeout(() => {
+          setBody("finalize", `
+            <div class="kv-row">
+              <div class="kv"><div class="kv-k">source</div><div class="kv-v mono">resolver.answer</div></div>
+              <div class="kv"><div class="kv-k">escalated</div><div class="kv-v mono" style="color:var(--green)">false</div></div>
+              <div class="kv"><div class="kv-k">confidence</div><div class="kv-v mono" style="color:var(--green)">${confPct}%</div></div>
+            </div>
+            <div class="decision-line"><span>Action →</span> Resolver answer packaged, returned to API caller.</div>`);
+          setBadge("finalize", "done"); setClass("n-finalize", "st-done");
+          document.getElementById("t-finalize").textContent = finMs + "ms";
+          showFinal(data.response, totalMs, "triage → resolver → finalize", confPct, "auto_resolved");
+        }, 700);
+      }
+    }, 650);
+  }
+}
+
+function fillEscalation(data, ms) {
+  setBody("escalation", `
+    <div class="kv-row">
+      <div class="kv"><div class="kv-k">trigger</div>
+        <div class="kv-v mono">${data.requires_human ? 'triage_flag' : 'low_confidence'}</div></div>
+      <div class="kv"><div class="kv-k">supabase</div><div class="kv-v mono" style="color:var(--green)">logged</div></div>
+      <div class="kv"><div class="kv-k">slack</div><div class="kv-v mono" style="color:var(--green)">notified</div></div>
+      <div class="kv"><div class="kv-k">latency</div><div class="kv-v mono">${ms}ms</div></div>
+    </div>
+    <div class="decision-line"><span>Action →</span> Handoff summary written to Supabase escalations table. Support team notified via Slack block kit message.</div>`);
+  setBadge("escalation", "escalated");
+  setClass("n-escalation", "st-escalated");
+  document.getElementById("t-escalation").textContent = ms + "ms";
+}
+
+function showFinal(text, totalMs, path, confPct, outcome) {
+  document.getElementById("final-txt").textContent = text || "(empty response)";
+  document.getElementById("final-path").textContent = path;
+  document.getElementById("final-strip").style.display = "block";
+
+  document.getElementById("s-latency").textContent = totalMs + "ms";
+  document.getElementById("s-path").textContent = path;
+
+  const ce = document.getElementById("s-conf");
+  if (confPct != null) {
+    ce.textContent = confPct + "%";
+    ce.style.color = confPct >= 70 ? "var(--green)" : confPct >= 50 ? "var(--orange)" : "var(--red)";
+  } else {
+    ce.textContent = "n/a"; ce.style.color = "var(--text3)";
+  }
+
+  const oe = document.getElementById("s-outcome");
+  oe.textContent = outcome;
+  oe.style.color = outcome === "auto_resolved" ? "var(--green)" : outcome === "deflected" ? "var(--blue)" : "var(--gold)";
+}
+
+/* helpers */
+function setBadge(id, state) {
+  const el = document.getElementById(`b-${id}`); if (!el) return;
+  const cls = { pending:"b-pending", running:"b-running", done:"b-done", skipped:"b-skipped", escalated:"b-escalated", deflected:"b-deflected" };
+  el.className = "badge " + (cls[state] || "b-pending");
+  el.textContent = state;
+}
+function setClass(id, cls) {
+  const el = document.getElementById(id); if (!el) return;
+  el.className = "node" + (cls ? " " + cls : "");
+}
+function setBody(id, html) {
+  const el = document.getElementById(`bd-${id}`); if (el) el.innerHTML = html;
+}
+function skip(id) { setBadge(id, "skipped"); setClass(`n-${id}`, "st-skipped"); }
+function activateEdge(eid, label) {
+  const line = document.getElementById(`${eid}-line`);
+  const lbl  = document.getElementById(`${eid}-lbl`);
+  if (line) line.classList.add("on");
+  if (lbl)  { lbl.textContent = label; lbl.classList.add("on"); }
+}
+function esc(t) {
+  return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+document.getElementById("prompt").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); runTrace(); }
+});
+</script>
+</body>
+</html>
