@@ -47,6 +47,18 @@ Deflect           Escalation ◄──── Resolver confidence < 0.7
 
 ---
 
+## Screenshots
+
+**Agent Pipeline Tracer** — watch every routing decision in real time
+
+![Agent Pipeline Trace](assets/trace.png)
+
+**RAGAS Evaluation Dashboard** — per-sample metric breakdown
+
+![RAGAS Evaluation](assets/evaluation.png)
+
+---
+
 ## Stack
 
 | Component | Technology |
